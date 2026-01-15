@@ -5,7 +5,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Search, RefreshCw } from 'lucide-react';
+import { Loader2, Search, RefreshCw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { api } from '@/lib/apiClient';
@@ -24,6 +24,7 @@ export function HomePage() {
     const issues = useAppStore(s => s.issues);
     const setIssues = useAppStore(s => s.setIssues);
     const filters = useAppStore(s => s.filters);
+    const setFilter = useAppStore(s => s.setFilter);
     const isLoadingConfig = useAppStore(s => s.isLoadingConfig);
     const setLoadingConfig = useAppStore(s => s.setLoadingConfig);
     const isLoadingData = useAppStore(s => s.isLoadingData);
@@ -59,14 +60,13 @@ export function HomePage() {
         if (!config.agentId || projects.length === 0) return;
         setLoadingData(true);
         try {
-            // Determine which projects to fetch
+            // Determine which projects to fetch based on filter, or all if no filter
             const targetProjects = filters.projectIds.length > 0
                 ? projects.filter(p => filters.projectIds.includes(p.id))
                 : projects;
             const allIssues: Issue[] = [];
-            // Fetch issues for each project (could be parallelized with limits if needed)
-            // Using Promise.all for simple parallelism
-            const promises = targetProjects.map(p => 
+            // Fetch issues for each project
+            const promises = targetProjects.map(p =>
                 api<{ data: Issue[] }>(`/api/projects/${p.id}/issues?agentId=${config.agentId}`)
                     .then(res => res.data)
                     .catch(err => {
@@ -115,6 +115,13 @@ export function HomePage() {
             return true;
         });
     }, [issues, filters.languageId, filters.dateRange]);
+    // Helper to clear filters
+    const clearFilters = () => {
+        setFilter('projectIds', []);
+        setFilter('languageId', null);
+        setFilter('dateRange', undefined);
+    };
+    const hasFilters = filters.projectIds.length > 0 || filters.languageId !== null || filters.dateRange !== undefined;
     // Handle User Search
     const handleSearchUsers = async (query: string) => {
         if (query.length < 3) return;
@@ -175,9 +182,17 @@ export function HomePage() {
                     )}
                     {config.agentId && !isLoadingData && (
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-sm font-medium text-muted-foreground">
-                                Found {filteredIssues.length} items
-                            </h3>
+                            <div className="flex items-center gap-2">
+                                <h3 className="text-sm font-medium text-muted-foreground">
+                                    Found {filteredIssues.length} items
+                                </h3>
+                                {hasFilters && (
+                                    <Button variant="ghost" size="sm" onClick={clearFilters} className="h-6 text-xs px-2 text-muted-foreground hover:text-foreground">
+                                        <X className="w-3 h-3 mr-1" />
+                                        Clear Filters
+                                    </Button>
+                                )}
+                            </div>
                             <Button variant="ghost" size="sm" onClick={fetchIssues} disabled={isLoadingData}>
                                 <RefreshCw className={cn("w-3.5 h-3.5 mr-2", isLoadingData && "animate-spin")} />
                                 Refresh
@@ -198,9 +213,16 @@ export function HomePage() {
                             <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
                                 No comments or issues were found for the selected AI Agent in the filtered projects.
                             </p>
-                            <Button variant="outline" onClick={fetchIssues}>
-                                Try Again
-                            </Button>
+                            <div className="flex justify-center gap-3">
+                                <Button variant="outline" onClick={fetchIssues}>
+                                    Try Again
+                                </Button>
+                                {hasFilters && (
+                                    <Button variant="ghost" onClick={clearFilters}>
+                                        Clear All Filters
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                     )}
                     {config.agentId && (
@@ -230,7 +252,7 @@ export function HomePage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     <div className="p-2">
-                                        <input 
+                                        <input
                                             className="w-full px-2 py-1 text-sm border rounded bg-background"
                                             placeholder="Type name (min 3 chars)..."
                                             onChange={(e) => handleSearchUsers(e.target.value)}

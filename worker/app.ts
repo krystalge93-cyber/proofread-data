@@ -140,7 +140,8 @@ export function createApp({
             const projectId = parseInt(req.params.projectId);
             const agentId = req.query.agentId ? parseInt(req.query.agentId as string) : null;
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
-            if (!agentId) return res.status(400).json({ error: 'Agent ID required' });
+            if (isNaN(projectId)) return res.status(400).json({ error: 'Invalid Project ID' });
+            if (!agentId || isNaN(agentId)) return res.status(400).json({ error: 'Agent ID required and must be a number' });
             console.log(`[Issues] Fetching for project ${projectId}, Agent: ${agentId}`);
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
             if (!connection.client) {
@@ -148,7 +149,8 @@ export function createApp({
             }
             // Fetch all comments for the project using the options overload to ensure proper pagination
             // We do NOT filter by status/type here to ensure we get everything authored by the agent
-            const commentsResponse = await connection.client.stringCommentsApi.withFetchAll().listStringComments(projectId, { limit: 500 });
+            // Casting to any to ensure TS accepts the object structure even if types are strict
+            const commentsResponse = await connection.client.stringCommentsApi.withFetchAll().listStringComments(projectId, { limit: 500 } as any);
             console.log(`[Issues] Project ${projectId}: Found ${commentsResponse.data.length} total comments`);
             // Need to fetch project info to get identifier and name
             const projectResponse = await connection.client.projectsGroupsApi.getProject(projectId);

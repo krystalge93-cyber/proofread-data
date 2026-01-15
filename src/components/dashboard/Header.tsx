@@ -24,7 +24,7 @@ import {
 import { Calendar } from '@/components/ui/calendar';
 import { Filter, UserCircle, Settings, Check, Calendar as CalendarIcon, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { format, isSameDay } from 'date-fns';
 interface HeaderProps {
     onOpenSettings: () => void;
 }
@@ -126,10 +126,14 @@ export function Header({ onOpenSettings }: HeaderProps) {
                                 <CalendarIcon className="mr-2 h-3.5 w-3.5" />
                                 {filters.dateRange?.from ? (
                                     filters.dateRange.to ? (
-                                        <>
-                                            {format(filters.dateRange.from, "LLL dd")} -{" "}
-                                            {format(filters.dateRange.to, "LLL dd")}
-                                        </>
+                                        isSameDay(filters.dateRange.from, filters.dateRange.to) ? (
+                                            format(filters.dateRange.from, "LLL dd, y")
+                                        ) : (
+                                            <>
+                                                {format(filters.dateRange.from, "LLL dd")} -{" "}
+                                                {format(filters.dateRange.to, "LLL dd")}
+                                            </>
+                                        )
                                     ) : (
                                         format(filters.dateRange.from, "LLL dd, y")
                                     )

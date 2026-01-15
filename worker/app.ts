@@ -21,8 +21,8 @@ export function createApp({
     cron: Cron;
 }) {
     const configuration: ClientConfig = {
-        name: "ProofPulse - AI Insights",
-        identifier: "proof-pulse-dashboard",
+        name: "Proofread Data",
+        identifier: "proofread-data",
         description: "AI Proofreader Insights Dashboard",
         clientId,
         clientSecret,
@@ -105,7 +105,7 @@ export function createApp({
                 return res.status(500).json({ error: 'Crowdin Client not initialized' });
             }
             const organizationId = connection.context.jwtPayload.context.organization_id;
-            const key = `org_${organizationId}_proof_pulse_config`;
+            const key = `org_${organizationId}_proofread_data_config`;
             const data = await crowdinApp.getMetadata(key);
             res.json({ data: data || null });
         } catch (error) {
@@ -124,7 +124,7 @@ export function createApp({
                 return res.status(500).json({ error: 'Crowdin Client not initialized' });
             }
             const organizationId = connection.context.jwtPayload.context.organization_id;
-            const key = `org_${organizationId}_proof_pulse_config`;
+            const key = `org_${organizationId}_proofread_data_config`;
             const data = { agentId, agentUser, updatedAt: new Date().toISOString() };
             await crowdinApp.saveMetadata(key, data, connection.context.crowdinId);
             res.json({ success: true, data });

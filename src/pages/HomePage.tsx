@@ -152,7 +152,7 @@ export function HomePage() {
             <div className="h-screen w-full flex items-center justify-center bg-background">
                 <div className="flex flex-col items-center gap-4">
                     <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                    <p className="text-muted-foreground animate-pulse">Initializing ProofPulse...</p>
+                    <p className="text-muted-foreground animate-pulse">Initializing Proofread Data...</p>
                 </div>
             </div>
         );

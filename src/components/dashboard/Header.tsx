@@ -54,7 +54,7 @@ export function Header({ onOpenSettings }: HeaderProps) {
                     <div className="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center">
                         <span className="text-white font-bold text-lg">P</span>
                     </div>
-                    <span className="font-display font-bold text-xl hidden sm:inline-block">ProofPulse</span>
+                    <span className="font-display font-bold text-xl hidden sm:inline-block">Proofread Data</span>
                 </div>
                 {/* Filters */}
                 <div className="flex items-center gap-2 md:gap-4 overflow-x-auto no-scrollbar py-2">

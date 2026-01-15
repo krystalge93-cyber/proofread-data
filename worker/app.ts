@@ -145,35 +145,45 @@ export function createApp({
             if (!connection.client) {
                 return res.status(500).json({ error: 'Crowdin Client not initialized' });
             }
-            // Fetch comments (issues) that are unresolved
+            // Fetch all comments for the project without strict filters to capture everything
             // Using withFetchAll to ensure we get everything
-            const commentsResponse = await connection.client.stringCommentsApi.withFetchAll().listStringComments(projectId, {
-                type: 'issue',
-                issueStatus: 'unresolved',
-            });
+            const commentsResponse = await connection.client.stringCommentsApi.withFetchAll().listStringComments(projectId);
             // Need to fetch project info to get identifier and name
             const projectResponse = await connection.client.projectsGroupsApi.getProject(projectId);
             const projectData = projectResponse.data;
             // Filter by Agent ID and map to Issue interface
-            // Note: Crowdin API stringComments response includes 'string' object details, so we have source text.
+            // We want generic 'comments' OR 'issues' that are 'unresolved'
             const issues = commentsResponse.data
-                .filter((item: any) => item.data.user.id === agentId)
+                .filter((item: any) => {
+                    const comment = item.data;
+                    const isAgent = comment.user.id === agentId;
+                    if (!isAgent) return false;
+                    // Include generic comments
+                    if (comment.type === 'comment') return true;
+                    // Include unresolved issues
+                    if (comment.type === 'issue' && comment.issueStatus === 'unresolved') return true;
+                    return false;
+                })
                 .map((item: any) => {
                     const comment = item.data;
+                    // Ensure we handle potential missing string expansion gracefully, although listStringComments generally includes it
+                    const sourceText = comment.string ? comment.string.text : '';
+                    const fileId = comment.string ? comment.string.fileId : 0;
+                    const stringIdentifier = comment.string ? (comment.string.identifier || String(comment.stringId)) : String(comment.stringId);
                     return {
                         id: comment.id,
                         projectId: comment.projectId,
                         projectIdentifier: projectData.identifier,
                         projectName: projectData.name,
-                        fileId: comment.string.fileId,
+                        fileId: fileId,
                         stringId: comment.stringId,
-                        key: comment.string.identifier || String(comment.stringId),
+                        key: stringIdentifier,
                         text: comment.text,
-                        sourceText: comment.string.text,
+                        sourceText: sourceText,
                         targetText: null, // Optimization: skip fetching individual translations for now
                         languageId: comment.languageId,
                         createdAt: comment.createdAt,
-                        status: comment.issueStatus,
+                        status: comment.issueStatus, // May be undefined for regular comments
                         type: comment.type,
                         issueType: comment.issueType
                     };

@@ -3,7 +3,7 @@ import { Issue } from '@/types';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ExternalLink, MessageSquare, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
+import { ExternalLink, MessageSquare, AlertCircle, CheckCircle2, Clock, Info } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
 interface IssueCardProps {
@@ -31,10 +31,17 @@ export function IssueCard({ issue }: IssueCardProps) {
                         {issue.projectName || issue.projectId}
                     </Badge>
                     <div className="flex items-center gap-1 text-[10px] text-muted-foreground uppercase tracking-wider font-medium">
-                        <Badge variant={issue.status === 'resolved' ? 'default' : 'secondary'} className={cn("h-5 px-1.5", issue.status === 'resolved' && "bg-green-600 hover:bg-green-700")}>
-                            {issue.status === 'resolved' ? <CheckCircle2 className="w-3 h-3 mr-1" /> : <AlertCircle className="w-3 h-3 mr-1" />}
-                            {issue.status}
-                        </Badge>
+                        {issue.status ? (
+                            <Badge variant={issue.status === 'resolved' ? 'default' : 'secondary'} className={cn("h-5 px-1.5", issue.status === 'resolved' && "bg-green-600 hover:bg-green-700")}>
+                                {issue.status === 'resolved' ? <CheckCircle2 className="w-3 h-3 mr-1" /> : <AlertCircle className="w-3 h-3 mr-1" />}
+                                {issue.status}
+                            </Badge>
+                        ) : (
+                            <Badge variant="secondary" className="h-5 px-1.5 bg-blue-100/50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300">
+                                <MessageSquare className="w-3 h-3 mr-1" />
+                                Comment
+                            </Badge>
+                        )}
                     </div>
                 </div>
                 <div className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -58,7 +65,9 @@ export function IssueCard({ issue }: IssueCardProps) {
                         <div className="h-5 w-5 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
                             <MessageSquare className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                         </div>
-                        <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">AI Insight</p>
+                        <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                            {issue.type === 'issue' ? 'Issue' : 'Comment'}
+                        </p>
                     </div>
                     <div className="text-sm text-foreground/90 leading-relaxed pl-7 whitespace-pre-wrap">
                         {issue.text}
@@ -67,9 +76,9 @@ export function IssueCard({ issue }: IssueCardProps) {
             </CardContent>
             <CardFooter className="p-3 bg-secondary/20 border-t flex justify-between items-center">
                 <span className="text-[10px] text-muted-foreground font-mono">#{issue.id}</span>
-                <Button
-                    size="sm"
-                    variant="ghost"
+                <Button 
+                    size="sm" 
+                    variant="ghost" 
                     className="h-8 text-xs hover:bg-white dark:hover:bg-zinc-800 hover:shadow-sm transition-all"
                     onClick={handleOpenInEditor}
                 >

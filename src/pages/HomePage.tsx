@@ -5,7 +5,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Search } from 'lucide-react';
+import { Loader2, Search, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { api } from '@/lib/apiClient';
@@ -59,13 +59,13 @@ export function HomePage() {
         setLoadingData(true);
         try {
             // Determine which projects to fetch
-            const targetProjects = filters.projectIds.length > 0
+            const targetProjects = filters.projectIds.length > 0 
                 ? projects.filter(p => filters.projectIds.includes(p.id))
                 : projects;
             const allIssues: Issue[] = [];
             // Fetch issues for each project (could be parallelized with limits if needed)
             // Using Promise.all for simple parallelism
-            const promises = targetProjects.map(p =>
+            const promises = targetProjects.map(p => 
                 api<{ data: Issue[] }>(`/api/projects/${p.id}/issues?agentId=${config.agentId}`)
                     .then(res => res.data)
                     .catch(err => {
@@ -136,8 +136,8 @@ export function HomePage() {
         const user = userSearchResults.find(u => u.id.toString() === userId);
         if (!user) return;
         try {
-            await api('/api/settings', {
-                method: 'POST',
+            await api('/api/settings', { 
+                method: 'POST', 
                 body: JSON.stringify({ agentId: user.id, agentUser: user })
             });
             setConfig({ agentId: user.id, agentUser: user });
@@ -184,7 +184,14 @@ export function HomePage() {
                     )}
                     {config.agentId && !isLoadingData && filteredIssues.length === 0 && (
                         <div className="text-center py-20">
-                            <p className="text-muted-foreground">No issues found matching your filters.</p>
+                             <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-6">
+                                <Search className="w-8 h-8 text-muted-foreground" />
+                            </div>
+                            <p className="text-muted-foreground mb-4">No unresolved issues or comments found for this agent.</p>
+                            <Button variant="outline" size="sm" onClick={fetchIssues}>
+                                <RefreshCw className="w-4 h-4 mr-2" />
+                                Refresh Data
+                            </Button>
                         </div>
                     )}
                     {config.agentId && (
@@ -214,7 +221,7 @@ export function HomePage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     <div className="p-2">
-                                        <input
+                                        <input 
                                             className="w-full px-2 py-1 text-sm border rounded bg-background"
                                             placeholder="Type name (min 3 chars)..."
                                             onChange={(e) => handleSearchUsers(e.target.value)}

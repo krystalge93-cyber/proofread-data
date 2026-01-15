@@ -141,32 +141,29 @@ export function createApp({
             const agentId = req.query.agentId ? parseInt(req.query.agentId as string) : null;
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
             if (!agentId) return res.status(400).json({ error: 'Agent ID required' });
+            console.log(`[Issues] Fetching for project ${projectId}, Agent: ${agentId}`);
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
             if (!connection.client) {
                 return res.status(500).json({ error: 'Crowdin Client not initialized' });
             }
-            // Fetch all comments for the project without strict filters to capture everything
-            // Using withFetchAll to ensure we get everything
-            const commentsResponse = await connection.client.stringCommentsApi.withFetchAll().listStringComments(projectId);
+            // Fetch all comments for the project using the options overload to ensure proper pagination
+            // We do NOT filter by status/type here to ensure we get everything authored by the agent
+            const commentsResponse = await connection.client.stringCommentsApi.withFetchAll().listStringComments(projectId, { limit: 500 });
+            console.log(`[Issues] Project ${projectId}: Found ${commentsResponse.data.length} total comments`);
             // Need to fetch project info to get identifier and name
             const projectResponse = await connection.client.projectsGroupsApi.getProject(projectId);
             const projectData = projectResponse.data;
-            // Filter by Agent ID and map to Issue interface
-            // We want generic 'comments' OR 'issues' that are 'unresolved'
+            // Filter by Agent ID
             const issues = commentsResponse.data
                 .filter((item: any) => {
                     const comment = item.data;
-                    const isAgent = comment.user.id === agentId;
-                    if (!isAgent) return false;
-                    // Include generic comments
-                    if (comment.type === 'comment') return true;
-                    // Include unresolved issues
-                    if (comment.type === 'issue' && comment.issueStatus === 'unresolved') return true;
-                    return false;
+                    // Check primitive userId first, fallback to user object if needed
+                    const commentUserId = comment.userId || (comment.user && comment.user.id);
+                    return commentUserId === agentId;
                 })
                 .map((item: any) => {
                     const comment = item.data;
-                    // Ensure we handle potential missing string expansion gracefully, although listStringComments generally includes it
+                    // Ensure we handle potential missing string expansion gracefully
                     const sourceText = comment.string ? comment.string.text : '';
                     const fileId = comment.string ? comment.string.fileId : 0;
                     const stringIdentifier = comment.string ? (comment.string.identifier || String(comment.stringId)) : String(comment.stringId);
@@ -183,11 +180,12 @@ export function createApp({
                         targetText: null, // Optimization: skip fetching individual translations for now
                         languageId: comment.languageId,
                         createdAt: comment.createdAt,
-                        status: comment.issueStatus, // May be undefined for regular comments
+                        status: comment.issueStatus,
                         type: comment.type,
                         issueType: comment.issueType
                     };
                 });
+            console.log(`[Issues] Project ${projectId}: Returning ${issues.length} matching issues`);
             res.json({ data: issues });
         } catch (error) {
             console.error(`Issues fetch error for project ${req.params.projectId}:`, error);

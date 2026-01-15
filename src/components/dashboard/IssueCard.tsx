@@ -13,9 +13,6 @@ export function IssueCard({ issue }: IssueCardProps) {
     const handleOpenInEditor = () => {
         // Construct Crowdin Editor URL
         // Format: https://crowdin.com/editor/{project_identifier}/{file_id}/{language_id}#{string_id}
-        // Note: 'all' is often used if language specific editor isn't targeted, but for deep link to specific string
-        // language_id is better.
-        // We use projectIdentifier if available, otherwise projectId (though ID usually doesn't work in URL, identifier does)
         if (!issue.projectIdentifier) {
             console.warn('Missing project identifier for deep link');
             return;
@@ -31,13 +28,21 @@ export function IssueCard({ issue }: IssueCardProps) {
                         {issue.projectName || issue.projectId}
                     </Badge>
                     <div className="flex items-center gap-1 text-[10px] text-muted-foreground uppercase tracking-wider font-medium">
-                        {issue.status ? (
-                            <Badge variant={issue.status === 'resolved' ? 'default' : 'secondary'} className={cn("h-5 px-1.5", issue.status === 'resolved' && "bg-green-600 hover:bg-green-700")}>
+                        {issue.type === 'issue' ? (
+                            <Badge 
+                                variant={issue.status === 'resolved' ? 'default' : 'secondary'} 
+                                className={cn(
+                                    "h-5 px-1.5", 
+                                    issue.status === 'resolved' 
+                                        ? "bg-green-600 hover:bg-green-700 border-green-600 text-white" 
+                                        : "bg-amber-100 hover:bg-amber-200 text-amber-800 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-800"
+                                )}
+                            >
                                 {issue.status === 'resolved' ? <CheckCircle2 className="w-3 h-3 mr-1" /> : <AlertCircle className="w-3 h-3 mr-1" />}
-                                {issue.status}
+                                {issue.status || 'Issue'}
                             </Badge>
                         ) : (
-                            <Badge variant="secondary" className="h-5 px-1.5 bg-blue-100/50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300">
+                            <Badge variant="secondary" className="h-5 px-1.5 bg-blue-100/50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200 dark:border-blue-800">
                                 <MessageSquare className="w-3 h-3 mr-1" />
                                 Comment
                             </Badge>

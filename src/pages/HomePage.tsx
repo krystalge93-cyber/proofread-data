@@ -11,6 +11,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { api } from '@/lib/apiClient';
 import { UserProfile, Issue, Project } from '@/types';
 import { isWithinInterval } from 'date-fns';
+import { cn } from '@/lib/utils';
 export function HomePage() {
     const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
     const [isSearchingUsers, setIsSearchingUsers] = React.useState(false);
@@ -59,7 +60,7 @@ export function HomePage() {
         setLoadingData(true);
         try {
             // Determine which projects to fetch
-            const targetProjects = filters.projectIds.length > 0 
+            const targetProjects = filters.projectIds.length > 0
                 ? projects.filter(p => filters.projectIds.includes(p.id))
                 : projects;
             const allIssues: Issue[] = [];
@@ -86,8 +87,6 @@ export function HomePage() {
         }
     }, [config.agentId, projects, filters.projectIds, setIssues, setLoadingData]);
     // Trigger fetch on agent or project filter change
-    // Note: We deliberately re-fetch from API when project filters change to avoid storing excessive data
-    // in client memory if the user has many large projects.
     useEffect(() => {
         if (!isLoadingConfig) {
             fetchIssues();
@@ -101,9 +100,6 @@ export function HomePage() {
             // Date Range Filter
             if (filters.dateRange?.from) {
                 const issueDate = new Date(issue.createdAt);
-                // If 'to' is undefined, date-fns isWithinInterval throws or needs handling.
-                // We'll allow any date >= from if 'to' is missing (open ended) or match exact day if that's preferred behavior.
-                // Usually range picker sets 'from' only initially.
                 const start = filters.dateRange.from;
                 const end = filters.dateRange.to || filters.dateRange.from;
                 // Simple comparison to handle "single day" or range
@@ -136,8 +132,8 @@ export function HomePage() {
         const user = userSearchResults.find(u => u.id.toString() === userId);
         if (!user) return;
         try {
-            await api('/api/settings', { 
-                method: 'POST', 
+            await api('/api/settings', {
+                method: 'POST',
                 body: JSON.stringify({ agentId: user.id, agentUser: user })
             });
             setConfig({ agentId: user.id, agentUser: user });
@@ -177,20 +173,33 @@ export function HomePage() {
                             </Button>
                         </div>
                     )}
+                    {config.agentId && !isLoadingData && (
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-sm font-medium text-muted-foreground">
+                                Found {filteredIssues.length} items
+                            </h3>
+                            <Button variant="ghost" size="sm" onClick={fetchIssues} disabled={isLoadingData}>
+                                <RefreshCw className={cn("w-3.5 h-3.5 mr-2", isLoadingData && "animate-spin")} />
+                                Refresh
+                            </Button>
+                        </div>
+                    )}
                     {config.agentId && isLoadingData && issues.length === 0 && (
                         <div className="flex justify-center py-20">
                             <Loader2 className="w-8 h-8 animate-spin text-primary" />
                         </div>
                     )}
                     {config.agentId && !isLoadingData && filteredIssues.length === 0 && (
-                        <div className="text-center py-20">
-                             <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-6">
+                        <div className="text-center py-20 bg-muted/10 rounded-xl border border-dashed">
+                             <div className="w-16 h-16 bg-muted/50 rounded-full flex items-center justify-center mx-auto mb-6">
                                 <Search className="w-8 h-8 text-muted-foreground" />
                             </div>
-                            <p className="text-muted-foreground mb-4">No unresolved issues or comments found for this agent.</p>
-                            <Button variant="outline" size="sm" onClick={fetchIssues}>
-                                <RefreshCw className="w-4 h-4 mr-2" />
-                                Refresh Data
+                            <h3 className="text-lg font-medium mb-2">No Results Found</h3>
+                            <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
+                                No comments or issues were found for the selected AI Agent in the filtered projects.
+                            </p>
+                            <Button variant="outline" onClick={fetchIssues}>
+                                Try Again
                             </Button>
                         </div>
                     )}

@@ -25,7 +25,7 @@ export interface Issue {
     createdAt: string;
     // UI Helpers
     projectName?: string;
-    status?: 'unresolved' | 'resolved';
+    status?: string; // relaxed to string to allow 'resolved', 'unresolved', or others
     type: 'issue' | 'comment';
     issueType?: 'general_question' | 'translation_mistake' | 'context_request' | 'source_mistake';
 }

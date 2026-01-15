@@ -23,7 +23,7 @@ export function createApp({
     const configuration: ClientConfig = {
         name: "Proofread Data",
         identifier: "proofread-data",
-        description: "AI Proofreader Insights Dashboard",
+        description: "A centralized dashboard aggregating AI Proofreader comments across all Crowdin projects with filtering and deep-linking capabilities.",
         clientId,
         clientSecret,
         disableLogsFormatter: true,

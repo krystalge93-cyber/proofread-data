@@ -7,12 +7,14 @@ export interface UserProfile {
 export interface Project {
     id: number;
     name: string;
+    identifier: string;
     sourceLanguageId: string;
     targetLanguageIds: string[];
 }
 export interface Issue {
     id: number; // Comment ID
     projectId: number;
+    projectIdentifier?: string; // Needed for deep linking
     fileId: number;
     stringId: number;
     key: string; // Identifier or key
@@ -27,11 +29,14 @@ export interface Issue {
     type: 'issue' | 'comment';
     issueType?: 'general_question' | 'translation_mistake' | 'context_request' | 'source_mistake';
 }
+export interface DateRange {
+    from: Date;
+    to?: Date;
+}
 export interface DashboardFilters {
     projectIds: number[]; // Empty means all
     languageId: string | null;
-    dateFrom: Date | null;
-    dateTo: Date | null;
+    dateRange: DateRange | undefined;
 }
 export interface AppConfig {
     agentId: number | null;

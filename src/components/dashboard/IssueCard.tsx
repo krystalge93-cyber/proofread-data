@@ -6,21 +6,29 @@ import { Button } from '@/components/ui/button';
 import { ExternalLink, MessageSquare, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
 interface IssueCardProps {
     issue: Issue;
 }
 export function IssueCard({ issue }: IssueCardProps) {
     const handleOpenInEditor = () => {
-        // Phase 2 implementation will handle actual editor opening
-        toast.success(`Opening editor for string ${issue.stringId}...`);
+        // Construct Crowdin Editor URL
+        // Format: https://crowdin.com/editor/{project_identifier}/{file_id}/{language_id}#{string_id}
+        // Note: 'all' is often used if language specific editor isn't targeted, but for deep link to specific string
+        // language_id is better.
+        // We use projectIdentifier if available, otherwise projectId (though ID usually doesn't work in URL, identifier does)
+        if (!issue.projectIdentifier) {
+            console.warn('Missing project identifier for deep link');
+            return;
+        }
+        const url = `https://crowdin.com/editor/${issue.projectIdentifier}/${issue.fileId}/${issue.languageId}#${issue.stringId}`;
+        window.open(url, '_blank');
     };
     return (
         <Card className="flex flex-col h-full border-border/50 shadow-soft hover:shadow-md transition-shadow duration-200 group">
             <CardHeader className="p-4 pb-2 space-y-0">
                 <div className="flex items-center justify-between mb-2">
                     <Badge variant="outline" className="font-normal bg-secondary/30">
-                        {issue.projectName}
+                        {issue.projectName || issue.projectId}
                     </Badge>
                     <div className="flex items-center gap-1 text-[10px] text-muted-foreground uppercase tracking-wider font-medium">
                         <Badge variant={issue.status === 'resolved' ? 'default' : 'secondary'} className={cn("h-5 px-1.5", issue.status === 'resolved' && "bg-green-600 hover:bg-green-700")}>
@@ -40,8 +48,8 @@ export function IssueCard({ issue }: IssueCardProps) {
                 {/* Source Context */}
                 <div className="space-y-1.5">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Source</p>
-                    <div className="p-2 bg-muted/30 rounded-md border border-border/50 text-xs font-mono text-foreground/90 break-words">
-                        {issue.sourceText}
+                    <div className="p-2 bg-muted/30 rounded-md border border-border/50 text-xs font-mono text-foreground/90 break-words whitespace-pre-wrap">
+                        {issue.sourceText || issue.key}
                     </div>
                 </div>
                 {/* AI Comment */}
@@ -52,16 +60,16 @@ export function IssueCard({ issue }: IssueCardProps) {
                         </div>
                         <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">AI Insight</p>
                     </div>
-                    <div className="text-sm text-foreground/90 leading-relaxed pl-7">
+                    <div className="text-sm text-foreground/90 leading-relaxed pl-7 whitespace-pre-wrap">
                         {issue.text}
                     </div>
                 </div>
             </CardContent>
             <CardFooter className="p-3 bg-secondary/20 border-t flex justify-between items-center">
                 <span className="text-[10px] text-muted-foreground font-mono">#{issue.id}</span>
-                <Button 
-                    size="sm" 
-                    variant="ghost" 
+                <Button
+                    size="sm"
+                    variant="ghost"
                     className="h-8 text-xs hover:bg-white dark:hover:bg-zinc-800 hover:shadow-sm transition-all"
                     onClick={handleOpenInEditor}
                 >

@@ -1,9 +1,7 @@
-import React, { useEffect } from 'react';
-import { AppLayout } from '@/components/layout/AppLayout';
+import React, { useEffect, useCallback } from 'react';
 import { Header } from '@/components/dashboard/Header';
 import { IssueCard } from '@/components/dashboard/IssueCard';
 import { useAppStore } from '@/store/useAppStore';
-import { MOCK_ISSUES } from '@/lib/mockData';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -11,19 +9,24 @@ import { Loader2, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { api } from '@/lib/apiClient';
-import { UserProfile } from '@/types';
+import { UserProfile, Issue, Project } from '@/types';
+import { isWithinInterval } from 'date-fns';
 export function HomePage() {
     const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
     const [isSearchingUsers, setIsSearchingUsers] = React.useState(false);
     const [userSearchResults, setUserSearchResults] = React.useState<UserProfile[]>([]);
-    // Store
+    // Store Selectors
     const config = useAppStore(s => s.config);
     const setConfig = useAppStore(s => s.setConfig);
+    const projects = useAppStore(s => s.projects);
+    const setProjects = useAppStore(s => s.setProjects);
     const issues = useAppStore(s => s.issues);
     const setIssues = useAppStore(s => s.setIssues);
     const filters = useAppStore(s => s.filters);
     const isLoadingConfig = useAppStore(s => s.isLoadingConfig);
     const setLoadingConfig = useAppStore(s => s.setLoadingConfig);
+    const isLoadingData = useAppStore(s => s.isLoadingData);
+    const setLoadingData = useAppStore(s => s.setLoadingData);
     // Initial Load
     useEffect(() => {
         const init = async () => {
@@ -36,15 +39,11 @@ export function HomePage() {
                         agentUser: configRes.data.agentUser
                     });
                 } else {
-                    // No config found, prompt user
                     setIsSettingsOpen(true);
                 }
-                // 2. Fetch Projects (Mock for now or real if available)
-                const projectsRes = await api<{ data: any }>('/api/projects');
-                useAppStore.getState().setProjects(projectsRes.data || []);
-                // 3. Load Mock Issues for Phase 1 Demo
-                // In Phase 2, this will be real API calls based on projects
-                setIssues(MOCK_ISSUES);
+                // 2. Fetch Projects
+                const projectsRes = await api<{ data: Project[] }>('/api/projects');
+                setProjects(projectsRes.data || []);
             } catch (error) {
                 console.error('Init failed', error);
                 toast.error('Failed to initialize application');
@@ -53,14 +52,73 @@ export function HomePage() {
             }
         };
         init();
-    }, []);
-    // Filter Logic
+    }, [setConfig, setProjects, setLoadingConfig, setIsSettingsOpen]);
+    // Fetch Issues Logic
+    const fetchIssues = useCallback(async () => {
+        if (!config.agentId || projects.length === 0) return;
+        setLoadingData(true);
+        try {
+            // Determine which projects to fetch
+            const targetProjects = filters.projectIds.length > 0
+                ? projects.filter(p => filters.projectIds.includes(p.id))
+                : projects;
+            const allIssues: Issue[] = [];
+            // Fetch issues for each project (could be parallelized with limits if needed)
+            // Using Promise.all for simple parallelism
+            const promises = targetProjects.map(p =>
+                api<{ data: Issue[] }>(`/api/projects/${p.id}/issues?agentId=${config.agentId}`)
+                    .then(res => res.data)
+                    .catch(err => {
+                        console.error(`Failed to fetch for project ${p.id}`, err);
+                        return [];
+                    })
+            );
+            const results = await Promise.all(promises);
+            results.forEach(arr => allIssues.push(...arr));
+            // Sort by date desc
+            allIssues.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            setIssues(allIssues);
+        } catch (e) {
+            console.error(e);
+            toast.error('Failed to refresh issues');
+        } finally {
+            setLoadingData(false);
+        }
+    }, [config.agentId, projects, filters.projectIds, setIssues, setLoadingData]);
+    // Trigger fetch on agent or project filter change
+    // Note: We deliberately re-fetch from API when project filters change to avoid storing excessive data
+    // in client memory if the user has many large projects.
+    useEffect(() => {
+        if (!isLoadingConfig) {
+            fetchIssues();
+        }
+    }, [fetchIssues, isLoadingConfig]);
+    // Client-side Filter Logic (Language and Date)
     const filteredIssues = React.useMemo(() => {
         return issues.filter(issue => {
+            // Language Filter
             if (filters.languageId && issue.languageId !== filters.languageId) return false;
+            // Date Range Filter
+            if (filters.dateRange?.from) {
+                const issueDate = new Date(issue.createdAt);
+                // If 'to' is undefined, date-fns isWithinInterval throws or needs handling.
+                // We'll allow any date >= from if 'to' is missing (open ended) or match exact day if that's preferred behavior.
+                // Usually range picker sets 'from' only initially.
+                const start = filters.dateRange.from;
+                const end = filters.dateRange.to || filters.dateRange.from;
+                // Simple comparison to handle "single day" or range
+                // Ensure end is end of day
+                const endDate = new Date(end);
+                endDate.setHours(23, 59, 59, 999);
+                const startDate = new Date(start);
+                startDate.setHours(0, 0, 0, 0);
+                if (!isWithinInterval(issueDate, { start: startDate, end: endDate })) {
+                    return false;
+                }
+            }
             return true;
         });
-    }, [issues, filters]);
+    }, [issues, filters.languageId, filters.dateRange]);
     // Handle User Search
     const handleSearchUsers = async (query: string) => {
         if (query.length < 3) return;
@@ -119,7 +177,12 @@ export function HomePage() {
                             </Button>
                         </div>
                     )}
-                    {config.agentId && filteredIssues.length === 0 && (
+                    {config.agentId && isLoadingData && issues.length === 0 && (
+                        <div className="flex justify-center py-20">
+                            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                        </div>
+                    )}
+                    {config.agentId && !isLoadingData && filteredIssues.length === 0 && (
                         <div className="text-center py-20">
                             <p className="text-muted-foreground">No issues found matching your filters.</p>
                         </div>
@@ -151,7 +214,7 @@ export function HomePage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     <div className="p-2">
-                                        <input 
+                                        <input
                                             className="w-full px-2 py-1 text-sm border rounded bg-background"
                                             placeholder="Type name (min 3 chars)..."
                                             onChange={(e) => handleSearchUsers(e.target.value)}

@@ -35,11 +35,10 @@ export const useAppStore = create<AppState>((set) => ({
     filters: {
         projectIds: [],
         languageId: null,
-        dateFrom: null,
-        dateTo: null
+        dateRange: undefined
     },
-    setFilter: (key, value) => set((state) => ({ 
-        filters: { ...state.filters, [key]: value } 
+    setFilter: (key, value) => set((state) => ({
+        filters: { ...state.filters, [key]: value }
     })),
     isLoadingConfig: true,
     setLoadingConfig: (loading) => set({ isLoadingConfig: loading }),

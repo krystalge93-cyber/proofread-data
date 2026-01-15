@@ -54,6 +54,9 @@ export function createApp({
             const search = req.query.search as string || '';
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
+            if (!connection.client) {
+                return res.status(500).json({ error: 'Crowdin Client not initialized' });
+            }
             const response = await connection.client.usersApi.listUsers(undefined, search, undefined, 20);
             res.json({
                 data: response.data.map((u: any) => ({
@@ -74,11 +77,15 @@ export function createApp({
             const jwt = req.query.jwt as string;
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
+            if (!connection.client) {
+                return res.status(500).json({ error: 'Crowdin Client not initialized' });
+            }
             const response = await connection.client.projectsGroupsApi.withFetchAll().listProjects();
             res.json({
                 data: response.data.map((p: any) => ({
                     id: p.data.id,
                     name: p.data.name,
+                    identifier: p.data.identifier,
                     sourceLanguageId: p.data.sourceLanguageId,
                     targetLanguageIds: p.data.targetLanguageIds
                 }))
@@ -94,8 +101,10 @@ export function createApp({
             const jwt = req.query.jwt as string;
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
+            if (!connection.client) {
+                return res.status(500).json({ error: 'Crowdin Client not initialized' });
+            }
             const organizationId = connection.context.jwtPayload.context.organization_id;
-            // We use organization-level metadata
             const key = `org_${organizationId}_proof_pulse_config`;
             const data = await crowdinApp.getMetadata(key);
             res.json({ data: data || null });
@@ -111,6 +120,9 @@ export function createApp({
             const { agentId, agentUser } = req.body;
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
+            if (!connection.client) {
+                return res.status(500).json({ error: 'Crowdin Client not initialized' });
+            }
             const organizationId = connection.context.jwtPayload.context.organization_id;
             const key = `org_${organizationId}_proof_pulse_config`;
             const data = { agentId, agentUser, updatedAt: new Date().toISOString() };
@@ -119,6 +131,57 @@ export function createApp({
         } catch (error) {
             console.error('Save settings error:', error);
             res.status(500).json({ error: 'Failed to save settings' });
+        }
+    });
+    // API: Get Project Issues
+    app.get('/api/projects/:projectId/issues', async (req: Request, res: Response) => {
+        try {
+            const jwt = req.query.jwt as string;
+            const projectId = parseInt(req.params.projectId);
+            const agentId = req.query.agentId ? parseInt(req.query.agentId as string) : null;
+            if (!jwt) return res.status(400).json({ error: 'JWT required' });
+            if (!agentId) return res.status(400).json({ error: 'Agent ID required' });
+            const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
+            if (!connection.client) {
+                return res.status(500).json({ error: 'Crowdin Client not initialized' });
+            }
+            // Fetch comments (issues) that are unresolved
+            // Using withFetchAll to ensure we get everything
+            const commentsResponse = await connection.client.stringCommentsApi.withFetchAll().listStringComments(projectId, {
+                type: 'issue',
+                issueStatus: 'unresolved',
+            });
+            // Need to fetch project info to get identifier and name
+            const projectResponse = await connection.client.projectsGroupsApi.getProject(projectId);
+            const projectData = projectResponse.data;
+            // Filter by Agent ID and map to Issue interface
+            // Note: Crowdin API stringComments response includes 'string' object details, so we have source text.
+            const issues = commentsResponse.data
+                .filter((item: any) => item.data.user.id === agentId)
+                .map((item: any) => {
+                    const comment = item.data;
+                    return {
+                        id: comment.id,
+                        projectId: comment.projectId,
+                        projectIdentifier: projectData.identifier,
+                        projectName: projectData.name,
+                        fileId: comment.string.fileId,
+                        stringId: comment.stringId,
+                        key: comment.string.identifier || String(comment.stringId),
+                        text: comment.text,
+                        sourceText: comment.string.text,
+                        targetText: null, // Optimization: skip fetching individual translations for now
+                        languageId: comment.languageId,
+                        createdAt: comment.createdAt,
+                        status: comment.issueStatus,
+                        type: comment.type,
+                        issueType: comment.issueType
+                    };
+                });
+            res.json({ data: issues });
+        } catch (error) {
+            console.error(`Issues fetch error for project ${req.params.projectId}:`, error);
+            res.status(500).json({ error: 'Failed to fetch issues' });
         }
     });
     return crowdinApp;

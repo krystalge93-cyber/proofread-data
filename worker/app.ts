@@ -147,6 +147,7 @@ export function createApp({
             if (!connection.client) {
                 return res.status(500).json({ error: 'Crowdin Client not initialized' });
             }
+            const organizationDomain = connection.context.crowdinId;
             // Fetch all comments for the project using the options overload to ensure proper pagination
             // We do NOT filter by status/type here to ensure we get everything authored by the agent
             // Casting to any to ensure TS accepts the object structure even if types are strict
@@ -174,6 +175,7 @@ export function createApp({
                         projectId: comment.projectId,
                         projectIdentifier: projectData.identifier,
                         projectName: projectData.name,
+                        organizationDomain,
                         fileId: fileId,
                         stringId: comment.stringId,
                         key: stringIdentifier,

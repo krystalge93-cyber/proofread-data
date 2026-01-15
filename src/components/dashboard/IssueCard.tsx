@@ -12,12 +12,12 @@ interface IssueCardProps {
 export function IssueCard({ issue }: IssueCardProps) {
     const handleOpenInEditor = () => {
         // Construct Crowdin Editor URL
-        // Format: https://crowdin.com/editor/{project_identifier}/{file_id}/{language_id}#{string_id}
-        if (!issue.projectIdentifier) {
-            console.warn('Missing project identifier for deep link');
+        // Format: https://{organizationDomain}/editor/{projectIdentifier}/{file_id}/{language_id}#{string_id}
+        if (!issue.projectIdentifier || !issue.organizationDomain) {
+            console.warn('Missing project identifier or organization domain for deep link');
             return;
         }
-        const url = `https://crowdin.com/editor/${issue.projectIdentifier}/${issue.fileId}/${issue.languageId}#${issue.stringId}`;
+        const url = `https://${issue.organizationDomain}/editor/${issue.projectIdentifier}/${issue.fileId}/${issue.languageId}#${issue.stringId}`;
         window.open(url, '_blank');
     };
     return (

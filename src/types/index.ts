@@ -15,6 +15,7 @@ export interface Issue {
     id: number; // Comment ID
     projectId: number;
     projectIdentifier?: string; // Needed for deep linking
+    organizationDomain?: string;
     fileId: number;
     stringId: number;
     key: string; // Identifier or key

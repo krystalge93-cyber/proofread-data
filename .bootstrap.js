@@ -77,7 +77,10 @@ function updateWranglerJsonc() {
 }
 
 function runSetupCommands() {
-    const commands = [];
+    const commands = [
+    "bun add react-infinite-scroll-component@^6.1.0",
+    "bun add react-masonry-css@^1.0.16"
+];
     
     if (commands.length === 0) {
         console.log('⊘ No setup commands to run');

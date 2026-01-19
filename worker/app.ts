@@ -160,10 +160,15 @@ export function createApp({
             }
             // Capture client to avoid TS errors about possibly undefined
             const client = connection.client;
-            const organizationDomain = 'bingx.crowdin.com';
+            // Extract domain from JWT payload for deep linking
+            const jwtPayload = (connection.context as any).jwtPayload || {};
+            const organizationDomain = jwtPayload.domain || 
+                                     (jwtPayload.context && jwtPayload.context.domain) || 
+                                     'crowdin.com';
             // Fetch all comments for the project
-            // Casting to any to ensure TS accepts the object structure even if types are strict
-            const commentsResponse = await client.stringCommentsApi.withFetchAll().listStringComments(projectId, { limit: 500 } as any);
+            // Include 'string' to get the source text details, crucial for filtering orphans
+            const commentsResponse = await client.stringCommentsApi.withFetchAll()
+                .listStringComments(projectId, { limit: 500, include: 'string' } as any);
             console.log(`[Issues] Project ${projectId}: Found ${commentsResponse.data.length} total comments`);
             // Fetch project info
             const projectResponse = await client.projectsGroupsApi.getProject(projectId);

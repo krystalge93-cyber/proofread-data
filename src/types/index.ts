@@ -23,6 +23,7 @@ export interface Issue {
     sourceText: string;
     targetText: string | null; // The translation being commented on (if available)
     languageId: string;
+    sourceLanguageId: string;
     createdAt: string;
     // UI Helpers
     projectName?: string;

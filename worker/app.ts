@@ -54,7 +54,7 @@ export function createApp({
             const search = req.query.search as string || '';
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
-            if (!connection.client) {
+            if (!connection || !connection.client) {
                 return res.status(500).json({ error: 'Crowdin Client not initialized' });
             }
             const response = await connection.client.usersApi.listUsers(undefined, search, undefined, 20);
@@ -66,7 +66,10 @@ export function createApp({
                     avatarUrl: u.data.avatarUrl
                 }))
             });
-        } catch (error) {
+        } catch (error: any) {
+            if (error?.message?.includes('jwt expired')) {
+                return res.status(401).json({ error: 'JWT expired' });
+            }
             console.error('User search error:', error);
             res.status(500).json({ error: 'Failed to search users' });
         }
@@ -77,7 +80,7 @@ export function createApp({
             const jwt = req.query.jwt as string;
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
-            if (!connection.client) {
+            if (!connection || !connection.client) {
                 return res.status(500).json({ error: 'Crowdin Client not initialized' });
             }
             const response = await connection.client.projectsGroupsApi.withFetchAll().listProjects();
@@ -90,7 +93,10 @@ export function createApp({
                     targetLanguageIds: p.data.targetLanguageIds
                 }))
             });
-        } catch (error) {
+        } catch (error: any) {
+            if (error?.message?.includes('jwt expired')) {
+                return res.status(401).json({ error: 'JWT expired' });
+            }
             console.error('Projects fetch error:', error);
             res.status(500).json({ error: 'Failed to fetch projects' });
         }
@@ -101,14 +107,17 @@ export function createApp({
             const jwt = req.query.jwt as string;
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
-            if (!connection.client) {
+            if (!connection || !connection.client) {
                 return res.status(500).json({ error: 'Crowdin Client not initialized' });
             }
             const organizationId = connection.context.jwtPayload.context.organization_id;
             const key = `org_${organizationId}_proofread_data_config`;
             const data = await crowdinApp.getMetadata(key);
             res.json({ data: data || null });
-        } catch (error) {
+        } catch (error: any) {
+            if (error?.message?.includes('jwt expired')) {
+                return res.status(401).json({ error: 'JWT expired' });
+            }
             console.error('Get settings error:', error);
             res.status(500).json({ error: 'Failed to fetch settings' });
         }
@@ -120,7 +129,7 @@ export function createApp({
             const { agentId, agentUser } = req.body;
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
-            if (!connection.client) {
+            if (!connection || !connection.client) {
                 return res.status(500).json({ error: 'Crowdin Client not initialized' });
             }
             const organizationId = connection.context.jwtPayload.context.organization_id;
@@ -128,7 +137,10 @@ export function createApp({
             const data = { agentId, agentUser, updatedAt: new Date().toISOString() };
             await crowdinApp.saveMetadata(key, data, connection.context.crowdinId);
             res.json({ success: true, data });
-        } catch (error) {
+        } catch (error: any) {
+            if (error?.message?.includes('jwt expired')) {
+                return res.status(401).json({ error: 'JWT expired' });
+            }
             console.error('Save settings error:', error);
             res.status(500).json({ error: 'Failed to save settings' });
         }
@@ -142,47 +154,64 @@ export function createApp({
             if (!jwt) return res.status(400).json({ error: 'JWT required' });
             if (isNaN(projectId)) return res.status(400).json({ error: 'Invalid Project ID' });
             if (!agentId || isNaN(agentId)) return res.status(400).json({ error: 'Agent ID required and must be a number' });
-            console.log(`[Issues] Fetching for project ${projectId}, Agent: ${agentId}`);
             const connection = await crowdinApp.establishCrowdinConnection(jwt, undefined);
-            if (!connection.client) {
+            if (!connection || !connection.client) {
                 return res.status(500).json({ error: 'Crowdin Client not initialized' });
             }
-            const organizationDomain = connection.context.crowdinId;
-            // Fetch all comments for the project using the options overload to ensure proper pagination
-            // We do NOT filter by status/type here to ensure we get everything authored by the agent
+            // Capture client to avoid TS errors about possibly undefined
+            const client = connection.client;
+            const organizationDomain = 'bingx.crowdin.com';
+            // Fetch all comments for the project
             // Casting to any to ensure TS accepts the object structure even if types are strict
-            const commentsResponse = await connection.client.stringCommentsApi.withFetchAll().listStringComments(projectId, { limit: 500 } as any);
+            const commentsResponse = await client.stringCommentsApi.withFetchAll().listStringComments(projectId, { limit: 500 } as any);
             console.log(`[Issues] Project ${projectId}: Found ${commentsResponse.data.length} total comments`);
-            // Need to fetch project info to get identifier and name
-            const projectResponse = await connection.client.projectsGroupsApi.getProject(projectId);
+            // Fetch project info
+            const projectResponse = await client.projectsGroupsApi.getProject(projectId);
             const projectData = projectResponse.data;
-            // Filter by Agent ID
-            const issues = commentsResponse.data
+            // Filter logic
+            const filteredIssues = commentsResponse.data
                 .filter((item: any) => {
                     const comment = item.data;
                     // Check primitive userId first, fallback to user object if needed
                     const commentUserId = comment.userId || (comment.user && comment.user.id);
-                    return commentUserId === agentId;
-                })
-                .map((item: any) => {
+                    if (commentUserId !== agentId) return false;
+                    // Exclude comments without associated string data (orphaned comments)
+                    if (!comment.string) return false;
+                    // Exclude soft-deleted comments if the property is present
+                    if ((comment as any).deletedAt) return false;
+                    return true;
+                });
+            // Fetch language details
+            const uniqueLangIds = [...new Set(filteredIssues.map((i: any) => i.data.languageId))] as string[];
+            const langMap = new Map<string, string>();
+            await Promise.all(uniqueLangIds.map(async (langId) => {
+                try {
+                    const langRes = await client.languagesApi.getLanguage(langId);
+                    langMap.set(langId, langRes.data.locale);
+                } catch (e) {
+                    langMap.set(langId, langId);
+                }
+            }));
+            const issues = filteredIssues.map((item: any) => {
                     const comment = item.data;
-                    // Ensure we handle potential missing string expansion gracefully
-                    const sourceText = comment.string ? comment.string.text : '';
-                    const fileId = comment.string ? comment.string.fileId : 0;
-                    const stringIdentifier = comment.string ? (comment.string.identifier || String(comment.stringId)) : String(comment.stringId);
+                    // String object existence is guaranteed by filter above
+                    const sourceText = comment.string.text;
+                    const fileId = comment.string.fileId;
+                    const stringIdentifier = comment.string.identifier || String(comment.stringId);
                     return {
                         id: comment.id,
-                        projectId: comment.projectId,
+                        projectId: projectData.id,
                         projectIdentifier: projectData.identifier,
                         projectName: projectData.name,
+                        sourceLanguageId: projectData.sourceLanguageId,
                         organizationDomain,
                         fileId: fileId,
                         stringId: comment.stringId,
                         key: stringIdentifier,
                         text: comment.text,
                         sourceText: sourceText,
-                        targetText: null, // Optimization: skip fetching individual translations for now
-                        languageId: comment.languageId,
+                        targetText: null,
+                        languageId: langMap.get(comment.languageId) || comment.languageId,
                         createdAt: comment.createdAt,
                         status: comment.issueStatus,
                         type: comment.type,
@@ -191,7 +220,10 @@ export function createApp({
                 });
             console.log(`[Issues] Project ${projectId}: Returning ${issues.length} matching issues`);
             res.json({ data: issues });
-        } catch (error) {
+        } catch (error: any) {
+            if (error?.message?.includes('jwt expired')) {
+                return res.status(401).json({ error: 'JWT expired' });
+            }
             console.error(`Issues fetch error for project ${req.params.projectId}:`, error);
             res.status(500).json({ error: 'Failed to fetch issues' });
         }

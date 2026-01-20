@@ -1,6 +1,6 @@
 # Proof Pulse Dashboard
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/krystalge93-cyber/proofread-data)
 
 A modern Crowdin Application built on Cloudflare Workers and React. This project demonstrates a production-ready implementation of the Crowdin Apps SDK, featuring an Editor Right Panel module, robust backend handling, and a sleek user interface powered by Shadcn UI.
 
@@ -87,7 +87,7 @@ The application will be available at `http://localhost:3000` (or the port specif
 
 You can deploy this project directly to Cloudflare Workers.
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/krystalge93-cyber/proofread-data)
 
 ### Manual Deployment
 
